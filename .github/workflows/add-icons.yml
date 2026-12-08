@@ -1,20 +1,21 @@
-name: Add PWA icons
+name: Add PWA files
 on:
-  push:
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
-  add-icons:
+  add-files:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Decode icon files
+      - name: Decode files
         run: |
           set -e
           python3 - <<'PY'
-          import base64
+          import base64, gzip, glob, os
           for src in ["b64-a.txt", "b64-b.txt"]:
+              if not os.path.exists(src):
+                  continue
               for line in open(src):
                   line = line.strip()
                   if not line:
@@ -22,14 +23,22 @@ jobs:
                   name, data = line.split("|", 1)
                   open(name, "wb").write(base64.b64decode(data))
                   print("wrote", name)
+              os.remove(src)
+          chunks = sorted(glob.glob("idx-*.b64"))
+          if chunks:
+              data = b"".join(open(c, "rb").read() for c in chunks).replace(b"\n", b"").replace(b" ", b"")
+              open("index.html", "wb").write(gzip.decompress(base64.b64decode(data)))
+              print("wrote index.html", os.path.getsize("index.html"))
+              for c in chunks:
+                  os.remove(c)
           PY
-      - name: Commit icons
+      - name: Commit files
         run: |
           set -e
           git config user.name "mahmoudali-accounting"
           git config user.email "maliahmedali1984@gmail.com"
-          git add icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png
-          git rm -f b64-a.txt b64-b.txt
           git rm -rf --ignore-unmatch .github/workflows/.github || true
-          git commit -m "Add PWA icon files"
+          git add -A
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -m "Add accounting PWA web app files"
           git push
