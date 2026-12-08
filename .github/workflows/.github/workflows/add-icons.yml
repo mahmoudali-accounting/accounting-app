@@ -1,0 +1,34 @@
+name: Add PWA icons
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  add-icons:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode icon files
+        run: |
+          set -e
+          python3 - <<'PY'
+          import base64
+          for src in ["b64-a.txt", "b64-b.txt"]:
+              for line in open(src):
+                  line = line.strip()
+                  if not line:
+                      continue
+                  name, data = line.split("|", 1)
+                  open(name, "wb").write(base64.b64decode(data))
+                  print("wrote", name)
+          PY
+      - name: Commit icons
+        run: |
+          set -e
+          git config user.name "mahmoudali-accounting"
+          git config user.email "maliahmedali1984@gmail.com"
+          git add icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png
+          git rm -f b64-a.txt b64-b.txt
+          git commit -m "Add PWA icon files"
+          git push
